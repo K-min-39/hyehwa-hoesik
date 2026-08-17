@@ -254,9 +254,15 @@
   </footer>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* ---------------- 회식 식당 데이터 (업로드된 xlsx 기준) ---------------- */
-const RESTAURANTS = [
+/* ---------------- Supabase 클라이언트 ---------------- */
+const SUPABASE_URL = 'https://ebbrxkpajcsdamxwxtoz.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImViYnJ4a3BhamNzZGFteHd4dG96Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY5NzI1ODIsImV4cCI6MjEwMjU0ODU4Mn0.hq-nJjfrEizp14y3tO7R6zH6WIb_B8y86jtNfbnNimQ';
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* ---------------- 회식 식당 데이터 (Supabase DB + 폴백) ---------------- */
+let RESTAURANTS = [
 {id:1,category:'한식',sub:'고기구이',name:'촌놈 혜화점',capacity:60,minB:15000,maxB:22000,loc:'혜화역 도보 3분',menu:'숙성 삼겹살, 통목살, 육회',tags:['직접구움','가성비','단체석'],room:false,corkage:false,parking:false},
 {id:2,category:'한식',sub:'한식주점',name:'혜화도담',capacity:50,minB:18000,maxB:25000,loc:'혜화역 도보 5분',menu:'돼지갈비찜, 김치찜, 대파전',tags:['막걸리','안주맛집','가성비'],room:true,corkage:true,parking:false},
 {id:3,category:'한식',sub:'한식정식',name:'고은정 혜화',capacity:50,minB:12000,maxB:18000,loc:'혜화역 도보 4분',menu:'미나리 삼겹정식, 한우육회비빔밥',tags:['정갈함','가성비','점심회식'],room:true,corkage:false,parking:false},
@@ -276,6 +282,36 @@ const RESTAURANTS = [
 {id:17,category:'기타',sub:'분식/떡볶이',name:'코야코',capacity:50,minB:7000,maxB:12000,loc:'혜화역 도보 4분',menu:'즉석떡볶이, 볶음밥, 모듬튀김',tags:['학생동아리','초대형가성비','분식'],room:false,corkage:false,parking:false},
 {id:18,category:'기타',sub:'수제맥주/한옥',name:'독일주택',capacity:25,minB:18000,maxB:30000,loc:'혜화역 도보 6분',menu:'크래프트 맥주, 치즈 플래터',tags:['한옥펍','소규모','2차감성'],room:false,corkage:false,parking:false},
 ];
+
+// Supabase 'restaurants' 테이블에서 데이터를 불러와 있으면 RESTAURANTS를 교체, 없거나 실패하면 위 기본 데이터 유지
+async function fetchRestaurantsFromSupabase(){
+  try{
+    const { data, error } = await supabaseClient.from('restaurants').select('*');
+    if(error){
+      console.error('Supabase 데이터 로드 실패:', error);
+    }else if(data && data.length > 0){
+      RESTAURANTS = data.map((r, idx) => ({
+        id: r.id ?? idx + 1,
+        category: r.category || '기타',
+        sub: r.sub || '음식점',
+        name: r.name || '식당 이름',
+        capacity: r.capacity ?? 30,
+        minB: r.minb ?? r.minB ?? 10000,
+        maxB: r.maxb ?? r.maxB ?? 20000,
+        loc: r.loc || '혜화역 도보 5분',
+        menu: r.menu || '',
+        tags: Array.isArray(r.tags) ? r.tags : [],
+        room: !!r.room,
+        corkage: !!r.corkage,
+        parking: !!r.parking
+      }));
+    }
+  }catch(e){
+    console.error('네트워크 또는 Supabase 연결 오류:', e);
+  }finally{
+    renderVenues();
+  }
+}
 
 /* ---------------- 지하철역 좌표 데이터 (공공데이터 기준 근사치) ---------------- */
 const STATIONS = [
@@ -595,7 +631,7 @@ function renderMeetResult(){
 }
 
 /* init */
-renderVenues();
+fetchRestaurantsFromSupabase();
 showView('home');
 </script>
 </body>
